@@ -3,6 +3,86 @@
 An open-source AI travel planner that turns a natural-language trip request into a practical travel plan with flight suggestions, hotel ideas, weather details, and a day-by-day itinerary. The project uses a multi-agent workflow built with LangGraph, LangChain, FastAPI, and MCP tooling.
 
 ![alt text](image.png)
+flowchart TB
+  subgraph Client["Client"]
+    Browser["Browser UI<br/>templates/index.html + static/"]
+  end
+
+  subgraph App["FastAPI App — app.py"]
+    Home["GET /"]
+    TravelAPI["POST /api/travel"]
+    Health["GET /health"]
+  end
+
+  subgraph Orchestration["LangGraph Workflow — backend.py"]
+    Start([START])
+    Flight["flight_agent"]
+    Hotel["hotel_agent"]
+    Weather["weather_agent"]
+    Itinerary["itinerary_agent"]
+    Final["final_agent"]
+    EndNode([END])
+
+    Start --> Flight
+    Start --> Hotel
+    Start --> Weather
+    Flight --> Itinerary
+    Hotel --> Itinerary
+    Weather --> Itinerary
+    Itinerary --> Final
+    Final --> EndNode
+  end
+
+  subgraph LLM["LLM"]
+    Groq["Groq ChatGroq<br/>openai/gpt-oss-120b"]
+  end
+
+  subgraph MCP["MCP Layer"]
+    MCPClient["mcp_client.py<br/>MultiServerMCPClient"]
+    TravelMCP["travel_mcp_server.py<br/>stdio MCP"]
+    T1["search_live_flights"]
+    T2["tavily_search"]
+    T3["get_current_weather"]
+    T4["get_forecast"]
+    TravelMCP --> T1
+    TravelMCP --> T2
+    TravelMCP --> T3
+    TravelMCP --> T4
+  end
+
+  subgraph External["External APIs"]
+    Aviation["AviationStack<br/>api.apilayer.net"]
+    Tavily["Tavily Search API"]
+    OpenWeather["OpenWeatherMap"]
+  end
+
+  subgraph Data["Persistence / Observability"]
+    PG[(PostgreSQL<br/>LangGraph checkpointer)]
+    LangSmith["LangSmith EU<br/>tracing"]
+  end
+
+  Browser --> Home
+  Browser --> TravelAPI
+  Browser --> Health
+  TravelAPI --> Start
+
+  Flight --> MCPClient
+  Hotel --> MCPClient
+  Weather --> MCPClient
+  Flight --> Groq
+  Itinerary --> Groq
+  Final --> Groq
+  Weather -.->|extract_destination| Groq
+
+  MCPClient --> TravelMCP
+  T1 --> Aviation
+  T2 --> Tavily
+  T3 --> OpenWeather
+  T4 --> OpenWeather
+
+  Orchestration --> PG
+  Orchestration -.-> LangSmith
+
 
 ## Why this project?
 
